@@ -119,7 +119,7 @@ test("session status is safe for guests and clears invalid or blocked sessions",
 });
 
 test("verification only changes unverified users and rejects session tokens", async () => {
-  const statuses: Record<string, string> = { first: "unverified", second: "blocked" };
+  const statuses: Record<string, string> = { first: "unverified", second: "blocked", third: "active" };
   stubUserMethod("updateMany", async ({ where, data }: { where: { id: string; status: string }; data: { status: string } }) => {
     const id = String(where?.id);
     if (statuses[id] !== where?.status) return { count: 0 };
@@ -129,7 +129,8 @@ test("verification only changes unverified users and rejects session tokens", as
   const verify = (id: string) => request(app).get("/api/auth/verify-email").query({ token: createToken(id, "verification") });
   assert.equal((await verify("first")).status, 200);
   assert.equal((await verify("second")).status, 200);
-  assert.deepEqual(statuses, { first: "active", second: "blocked" });
+  assert.equal((await verify("third")).status, 200);
+  assert.deepEqual(statuses, { first: "active", second: "blocked", third: "active" });
   assert.equal((await request(app).get("/api/auth/verify-email").query({ token: createToken("first", "session") })).status, 400);
 });
 

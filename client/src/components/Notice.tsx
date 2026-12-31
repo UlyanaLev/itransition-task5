@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { Banner } from "../types/user";
 import type { Language } from "../i18n";
 import { localizedError, translate } from "../i18n";
@@ -9,7 +10,19 @@ interface NoticeProps {
 }
 
 export function Notice({ banner, verification, language }: NoticeProps) {
-  const notices = [verification, banner].filter((notice): notice is Banner => notice !== null);
+  const [notices, setNotices] = useState<Banner[]>([]);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const next = [verification, banner].filter((notice): notice is Banner => notice !== null);
+    if (next.length) {
+      setNotices(next);
+      setVisible(true);
+    } else {
+      setVisible(false);
+    }
+  }, [banner, verification]);
+
   const message = (text: string) => {
     if (text === "You have signed out.") return translate(language, "signedOut");
     if (text === "Signed in successfully.") return translate(language, "signedIn");
@@ -36,12 +49,22 @@ export function Notice({ banner, verification, language }: NoticeProps) {
     return localizedError(text, language);
   };
   return (
-    <div className="notice-slot" aria-live="polite" aria-atomic="true">
-      {notices.length > 0 && (
-        <div className={`notice notice-${notices.some((notice) => notice.kind === "danger") ? "danger" : notices[0].kind}`}>
-          {notices.map((notice, index) => <p key={`${index}-${notice.text}`}>{message(notice.text)}</p>)}
-        </div>
-      )}
+    <div
+      className={`notice-slot${visible ? " notice-slot-visible" : ""}`}
+      aria-live={visible ? "polite" : "off"}
+      aria-hidden={!visible}
+      aria-atomic="true"
+      onTransitionEnd={(event) => {
+        if (!visible && event.propertyName === "grid-template-rows") setNotices([]);
+      }}
+    >
+      <div className="notice-content">
+        {notices.length > 0 && (
+          <div className={`notice notice-${notices.some((notice) => notice.kind === "danger") ? "danger" : notices[0].kind}`}>
+            {notices.map((notice, index) => <p key={`${index}-${notice.text}`}>{message(notice.text)}</p>)}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

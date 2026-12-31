@@ -8,6 +8,7 @@ import type { Banner, User } from "./types/user";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
 import { BrandLogo } from "./components/BrandLogo";
 import { initialLanguage, translate } from "./i18n";
+import { useAutoDismissBanner } from "./hooks/useAutoDismissBanner";
 
 type AuthState = "checking" | "guest" | "authenticated";
 const appTitle = "Members";
@@ -28,6 +29,8 @@ export default function App() {
   const [actionBusy, setActionBusy] = useState(false);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [verificationBanner, setVerificationBanner] = useState<Banner | null>(null);
+  useAutoDismissBanner(banner, setBanner);
+  useAutoDismissBanner(verificationBanner, setVerificationBanner);
   const [verification] = useState(() => window.location.pathname === "/verify-email"
     ? { token: new URLSearchParams(window.location.search).get("token") }
     : null);
@@ -38,7 +41,7 @@ export default function App() {
     try {
       localStorage.setItem("task5-language", language);
     } catch {
-      // note: Keep language switching usable when browser storage is unavailable.
+      return;
     }
   }, [language]);
 
@@ -64,7 +67,6 @@ export default function App() {
     window.addEventListener(unauthorizedEvent, sessionEnded);
     async function initialize() {
       if (verification) {
-        // important: Remove the verification token from browser history before making requests.
         navigate("/login");
         if (!verification.token) {
           setVerificationBanner({ kind: "danger", text: "Verification failed: the link is missing a token." });
@@ -144,7 +146,6 @@ export default function App() {
         setBanner({ kind: "success", text: "Signed in successfully." });
       }
     } catch (error) {
-      // note: A protected 401 already displays the session-expired message.
       if (!loggedIn || !isUnauthorized(error)) setBanner({ kind: "danger", text: errorMessage(error) });
     } finally {
       setBusy(false);
