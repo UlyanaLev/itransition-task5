@@ -8,7 +8,7 @@ import { sendVerificationEmail } from "./mailService";
 const smtpErrorCodes = new Set([
   "EAUTH", "ECONNECTION", "EDNS", "EENVELOPE", "EMESSAGE", "EPROTOCOL", "ESTREAM",
   "ETIMEDOUT", "ETLS", "EREQUIRETLS", "ECONNREFUSED", "ECONNRESET", "ENOTFOUND",
-  "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH",
+  "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "ERESEND",
 ]);
 const smtpCommands = new Set([
   "API", "CONN", "EHLO", "HELO", "STARTTLS", "AUTH", "AUTH PLAIN", "AUTH LOGIN",
@@ -17,6 +17,7 @@ const smtpCommands = new Set([
 const smtpMessages = [
   "Invalid login", "Connection timeout", "Greeting never received", "Server closed the connection",
   "Connection closed unexpectedly", "No recipients defined", "Data command failed", "Message failed",
+  "Resend API request failed",
   "Can't send mail - all recipients were rejected",
 ];
 
@@ -32,6 +33,10 @@ function safeMailError(error: unknown): Record<string, string | number> {
   if ("responseCode" in error && typeof error.responseCode === "number" &&
       Number.isInteger(error.responseCode) && error.responseCode >= 400 && error.responseCode <= 599) {
     details.responseCode = error.responseCode;
+  }
+  if ("code" in error && error.code === "ERESEND" && "status" in error &&
+      typeof error.status === "number" && Number.isInteger(error.status) && error.status >= 300 && error.status <= 599) {
+    details.status = error.status;
   }
   if ("message" in error && typeof error.message === "string") {
     const text = error.message;

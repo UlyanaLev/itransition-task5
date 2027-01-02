@@ -63,6 +63,12 @@ if (Boolean(smtpUser) !== Boolean(smtpPass) || (!smtpConfigured && (smtpUser || 
 const smtpSecure = process.env.SMTP_SECURE || "false";
 if (!["true", "false"].includes(smtpSecure)) throw new Error("SMTP_SECURE must be true or false");
 
+const resendApiKey = process.env.RESEND_API_KEY?.trim();
+const emailFrom = process.env.EMAIL_FROM?.trim();
+if (Boolean(resendApiKey) !== Boolean(emailFrom)) {
+  throw new Error("RESEND_API_KEY and EMAIL_FROM must be provided together");
+}
+
 export const env = {
   databaseUrl,
   authSecret,
@@ -70,6 +76,7 @@ export const env = {
   port: port("PORT", required("PORT")),
   clientUrl: webOrigin("CLIENT_URL", required("CLIENT_URL")),
   serverUrl: webOrigin("SERVER_URL", required("SERVER_URL")),
+  resend: resendApiKey && emailFrom ? { apiKey: resendApiKey, from: emailFrom } : null,
   smtp: smtpConfigured ? {
     host: smtpValues[0]!,
     port: port("SMTP_PORT", smtpValues[1]!),
