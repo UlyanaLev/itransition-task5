@@ -5,14 +5,50 @@ import { hashPassword, verifyPassword } from "../utils/password";
 import { readToken } from "../utils/tokens";
 import { sendVerificationEmail } from "./mailService";
 
+const smtpErrorCodes = new Set([
+  "EAUTH", "ECONNECTION", "EDNS", "EENVELOPE", "EMESSAGE", "EPROTOCOL", "ESTREAM",
+  "ETIMEDOUT", "ETLS", "EREQUIRETLS", "ECONNREFUSED", "ECONNRESET", "ENOTFOUND",
+  "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH",
+]);
+const smtpCommands = new Set([
+  "API", "CONN", "EHLO", "HELO", "STARTTLS", "AUTH", "AUTH PLAIN", "AUTH LOGIN",
+  "AUTH CRAM-MD5", "AUTH XOAUTH2", "MAIL FROM", "RCPT TO", "DATA", "RSET",
+]);
+const smtpMessages = [
+  "Invalid login", "Connection timeout", "Greeting never received", "Server closed the connection",
+  "Connection closed unexpectedly", "No recipients defined", "Data command failed", "Message failed",
+  "Can't send mail - all recipients were rejected",
+];
+
+function safeMailError(error: unknown): Record<string, string | number> {
+  if (typeof error !== "object" || error === null) return {};
+  const details: Record<string, string | number> = {};
+  if ("code" in error && typeof error.code === "string" && smtpErrorCodes.has(error.code)) {
+    details.code = error.code;
+  }
+  if ("command" in error && typeof error.command === "string" && smtpCommands.has(error.command)) {
+    details.command = error.command;
+  }
+  if ("responseCode" in error && typeof error.responseCode === "number" &&
+      Number.isInteger(error.responseCode) && error.responseCode >= 400 && error.responseCode <= 599) {
+    details.responseCode = error.responseCode;
+  }
+  if ("message" in error && typeof error.message === "string") {
+    const text = error.message;
+    details.message = smtpMessages.find((message) =>
+      text === message || text.startsWith(`${message}:`)) ?? "[redacted]";
+  }
+  return details;
+}
+
 export async function register(name: string, email: string, password: string): Promise<void> {
   const user = await prisma.user.create({
     data: { id: getUniqIdValue(), name, email, passwordHash: await hashPassword(password), status: "unverified" },
     select: { id: true, email: true },
   });
   // nota bene: Delivery failure must not undo an already-created account.
-  void sendVerificationEmail(user.id, user.email).catch(() => {
-    console.error("Verification email delivery failed");
+  void sendVerificationEmail(user.id, user.email).catch((error: unknown) => {
+    console.error("Verification email delivery failed", safeMailError(error));
   });
 }
 
