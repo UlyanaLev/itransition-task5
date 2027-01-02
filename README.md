@@ -17,7 +17,7 @@ From `server`, run `npm.cmd run db:generate` to generate the Prisma client and `
 
 From `client`, run `npm.cmd run test`, `npm.cmd run build`, and `npm.cmd run lint` to check the UI.
 
-SMTP is optional. Set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` together; `SMTP_USER` and `SMTP_PASS` must either both be set or both be omitted. Without SMTP, development logs contain the verification link; production logs do not. Email delivery is asynchronous and failures are logged without rolling back registration.
+Email delivery requires Node.js 18 or later. Set both `RESEND_API_KEY` and `EMAIL_FROM` to use Resend's HTTPS API; the sender must be permitted by your Resend account. Resend takes precedence over SMTP when both are configured; a failed Resend request does not retry through SMTP. Alternatively, set `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` together; `SMTP_USER` and `SMTP_PASS` must either both be set or both be omitted. Without either provider, development logs contain the verification link; production logs do not. Email delivery is asynchronous and failures are logged without rolling back registration.
 
 ## API
 
